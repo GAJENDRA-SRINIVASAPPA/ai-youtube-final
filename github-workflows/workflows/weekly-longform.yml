@@ -1,0 +1,331 @@
+name: 🎬 Weekly Premium Long-Form Content (AI-Optimized Variable Length)
+
+on:
+  schedule:
+    # Every Sunday at 6:00 AM IST (0:30 AM UTC) - Start early for processing time
+    - cron: '30 0 * * 0'
+  
+  workflow_dispatch:
+    inputs:
+      video_count:
+        description: 'Number of videos to generate'
+        required: false
+        default: '3'
+        type: choice
+        options:
+          - '2'
+          - '3'
+          - '4'
+          - '5'
+      force_upload:
+        description: 'Force immediate upload'
+        required: false
+        default: 'true'
+        type: boolean
+
+env:
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  generate-premium-content:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360  # 6 hours for long videos
+    
+    steps:
+    - name: 📥 Checkout Repository
+      uses: actions/checkout@v4
+    
+    - name: 🐍 Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: 'pip'
+    
+    - name: 🔧 Install System Dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ffmpeg
+        sudo apt-get install -y fonts-liberation fonts-dejavu-core
+    
+    - name: 📦 Install Python Dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+    
+    - name: 🔐 Setup OAuth Credentials
+      run: |
+        echo '${{ secrets.YOUTUBE_CLIENT_SECRETS }}' > client_secrets.json
+        if [ -n "${{ secrets.YOUTUBE_OAUTH_TOKEN }}" ]; then
+          echo '${{ secrets.YOUTUBE_OAUTH_TOKEN }}' > token.json
+        fi
+    
+    - name: 📝 Create Premium Configuration (AI-Optimized Variable Length)
+      run: |
+        cat > config.json << 'EOF'
+        {
+          "content_categories": [
+            {
+              "name": "documentary_style",
+              "enabled": true,
+              "keywords": ["investigation", "deep dive", "documentary", "expose", "truth", "behind the scenes", "revealed"],
+              "style": "cinematic documentary with multiple chapters",
+              "duration_range": [180, 2400],
+              "music_style": "dramatic cinematic",
+              "ai_optimize_length": true,
+              "quality": "premium"
+            },
+            {
+              "name": "viral_compilation",
+              "enabled": true,
+              "keywords": ["best moments", "compilation", "highlights", "top 10", "viral", "trending", "amazing"],
+              "style": "fast-paced compilation with transitions",
+              "duration_range": [120, 1800],
+              "music_style": "energetic upbeat",
+              "ai_optimize_length": true,
+              "quality": "premium"
+            },
+            {
+              "name": "educational_deep",
+              "enabled": true,
+              "keywords": ["tutorial", "how to", "explained", "guide", "learn", "masterclass", "complete guide"],
+              "style": "educational detailed with examples",
+              "duration_range": [300, 3600],
+              "music_style": "ambient professional",
+              "ai_optimize_length": true,
+              "quality": "premium"
+            },
+            {
+              "name": "story_telling",
+              "enabled": true,
+              "keywords": ["story", "narrative", "journey", "experience", "tale", "adventure", "transformation"],
+              "style": "narrative storytelling with emotion",
+              "duration_range": [180, 2400],
+              "music_style": "emotional cinematic",
+              "ai_optimize_length": true,
+              "quality": "premium"
+            },
+            {
+              "name": "trend_analysis",
+              "enabled": true,
+              "keywords": ["analysis", "trends", "market", "insights", "predictions", "forecast", "future"],
+              "style": "analytical professional with data",
+              "duration_range": [240, 1800],
+              "music_style": "corporate professional",
+              "ai_optimize_length": true,
+              "quality": "premium"
+            }
+          ],
+          "video_settings": {
+            "duration_seconds": 600,
+            "min_duration": 120,
+            "max_duration": 3600,
+            "variable_length": true,
+            "ai_optimize_length": true,
+            "add_background_music": true,
+            "music_volume": 0.12,
+            "premium_mode": true,
+            "enhanced_visuals": true,
+            "multiple_scenes": true,
+            "chapter_markers": true,
+            "auto_quality_adjust": true,
+            "resolution": "1080p",
+            "fps": 30,
+            "format": "vertical",
+            "aspect_ratio": "9:16"
+          },
+          "ai_provider": {
+            "primary": "groq",
+            "groq_api_key": "${{ secrets.GROQ_API_KEY }}",
+            "groq_model": "llama-3.3-70b-versatile"
+          },
+          "youtube": {
+            "oauth_credentials_file": "client_secrets.json",
+            "token_file": "token.json",
+            "category_id": "22",
+            "privacy_status": "public",
+            "made_for_kids": false
+          },
+          "scheduling": {
+            "videos_per_day": ${{ github.event.inputs.video_count || 3 }},
+            "post_times": ["10:00"],
+            "timezone": "Asia/Kolkata"
+          },
+          "storage": {
+            "temp_directory": "./temp",
+            "output_directory": "./output",
+            "auto_cleanup": true
+          },
+          "monitoring": {
+            "enabled": true,
+            "send_notifications": true,
+            "track_performance": true,
+            "auto_error_recovery": true,
+            "log_level": "INFO"
+          },
+          "viral_optimization": {
+            "use_hooks": true,
+            "use_ai_titles": true,
+            "use_ai_thumbnails": true,
+            "max_title_length": 70,
+            "thumbnail_style": "premium_cinematic",
+            "chapter_markers": true,
+            "end_screen": true
+          }
+        }
+        EOF
+    
+    - name: 🎬 Generate Premium Long-Form Videos (AI-Optimized)
+      env:
+        GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+        FORCE_UPLOAD: ${{ github.event.inputs.force_upload || 'true' }}
+      run: |
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "🎬 PREMIUM LONG-FORM CONTENT GENERATION"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo ""
+        echo "📊 Configuration:"
+        echo "   • Target Videos: ${{ github.event.inputs.video_count || 3 }}"
+        echo "   • Duration: AI-OPTIMIZED (2-60 minutes)"
+        echo "   • Quality: Premium with enhanced visuals"
+        echo "   • AI Model: Llama 3.3 70B"
+        echo ""
+        echo "🤖 AI will determine optimal length for maximum engagement"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo ""
+        python -m src.automation_manager
+    
+    - name: 📊 Performance Analytics
+      if: always()
+      run: |
+        echo ""
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo "📊 VIDEO PERFORMANCE METRICS"
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo ""
+        if [ -d "output" ]; then
+          for video in output/*.mp4; do
+            if [ -f "$video" ]; then
+              duration=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$video" 2>/dev/null || echo "0")
+              duration_min=$(echo "scale=2; $duration / 60" | bc 2>/dev/null || echo "0")
+              size=$(du -h "$video" | cut -f1)
+              name=$(basename "$video")
+              echo "✅ $name"
+              echo "   Duration: ${duration_min} minutes"
+              echo "   Size: $size"
+              echo ""
+            fi
+          done
+        else
+          echo "⚠️  No videos found in output directory"
+        fi
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+    
+    - name: 📤 Upload Artifacts
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: premium-videos-${{ github.run_number }}
+        path: |
+          output/
+          *.log
+        retention-days: 7
+    
+    - name: 📊 Generate Professional Report
+      if: always()
+      run: |
+        echo "# 🎬 Premium Content Generation Report" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "## 📋 Execution Details" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
+        echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
+        echo "| Run ID | #${{ github.run_number }} |" >> $GITHUB_STEP_SUMMARY
+        echo "| Timestamp | $(date -u '+%Y-%m-%d %H:%M:%S UTC') |" >> $GITHUB_STEP_SUMMARY
+        echo "| Trigger | ${{ github.event_name }} |" >> $GITHUB_STEP_SUMMARY
+        echo "| Target Videos | ${{ github.event.inputs.video_count || 3 }} |" >> $GITHUB_STEP_SUMMARY
+        echo "| Status | ${{ job.status }} |" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        
+        echo "## 🎯 Content Strategy" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "- **Mode:** Premium Long-Form (AI-Optimized)" >> $GITHUB_STEP_SUMMARY
+        echo "- **Length:** Variable (2-60 minutes) - AI decides optimal duration" >> $GITHUB_STEP_SUMMARY
+        echo "- **Quality:** Enhanced visuals + Multiple scenes + Chapter markers" >> $GITHUB_STEP_SUMMARY
+        echo "- **AI Model:** Llama 3.3 70B (Groq)" >> $GITHUB_STEP_SUMMARY
+        echo "- **Optimization:** Automatic length adjustment for maximum engagement" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        
+        if [ -d "output" ]; then
+          echo "## 📹 Generated Videos" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Video | Duration | Size | Quality | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|-------|----------|------|---------|--------|" >> $GITHUB_STEP_SUMMARY
+          
+          for video in output/*.mp4; do
+            if [ -f "$video" ]; then
+              duration=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$video" 2>/dev/null || echo "0")
+              duration_min=$(echo "scale=2; $duration / 60" | bc 2>/dev/null || echo "0")
+              size=$(du -h "$video" | cut -f1)
+              name=$(basename "$video")
+              
+              # Determine quality badge based on duration
+              if (( $(echo "$duration >= 480" | bc -l) )); then
+                quality="🏆 Premium"
+              elif (( $(echo "$duration >= 300" | bc -l) )); then
+                quality="⭐ High"
+              else
+                quality="✓ Standard"
+              fi
+              
+              echo "| $name | ${duration_min}m | $size | $quality | ✅ |" >> $GITHUB_STEP_SUMMARY
+            fi
+          done
+        else
+          echo "## ⚠️ No Videos Generated" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Check logs for errors. The workflow may have encountered issues." >> $GITHUB_STEP_SUMMARY
+        fi
+        
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "## 📈 Performance Metrics" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "| Metric | Value |" >> $GITHUB_STEP_SUMMARY
+        echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
+        echo "| Workflow Status | ${{ job.status }} |" >> $GITHUB_STEP_SUMMARY
+        echo "| Next Scheduled Run | Next Sunday at 10:00 AM IST |" >> $GITHUB_STEP_SUMMARY
+        echo "| Automation Level | 100% Automated |" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        
+        echo "## 🎯 Key Features" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "✅ **AI-Optimized Variable Length** - Videos can be 2-60 minutes" >> $GITHUB_STEP_SUMMARY
+        echo "✅ **Smart Duration Selection** - AI chooses optimal length per content" >> $GITHUB_STEP_SUMMARY
+        echo "✅ **Premium Quality** - Enhanced visuals and multiple scenes" >> $GITHUB_STEP_SUMMARY
+        echo "✅ **Chapter Markers** - Better navigation for viewers" >> $GITHUB_STEP_SUMMARY
+        echo "✅ **Automatic Upload** - Direct to YouTube with metadata" >> $GITHUB_STEP_SUMMARY
+        echo "✅ **Professional Monitoring** - Detailed reports and analytics" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        
+        echo "---" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "🤖 **Automated by AI YouTube Content System**" >> $GITHUB_STEP_SUMMARY
+        echo "📺 [View Channel](https://www.youtube.com/channel/UC76iyowuIr134_o-kJJPd6g)" >> $GITHUB_STEP_SUMMARY
+        echo "🔧 [View Workflow](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})" >> $GITHUB_STEP_SUMMARY
+    
+    - name: 🔔 Status Notification
+      if: always()
+      run: |
+        echo ""
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        if [ "${{ job.status }}" == "success" ]; then
+          echo "✅ SUCCESS: Premium content generated and uploaded!"
+          echo "📺 Check your YouTube channel for new videos"
+        else
+          echo "⚠️ WARNING: Workflow completed with issues"
+          echo "📋 Check the logs above for details"
+        fi
+        echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+        echo ""
+
+# Made with Bob

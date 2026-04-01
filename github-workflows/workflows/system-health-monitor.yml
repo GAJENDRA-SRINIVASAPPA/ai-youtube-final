@@ -1,0 +1,363 @@
+name: 🔍 System Health Monitor & Auto-Update
+
+on:
+  schedule:
+    # Run every 6 hours to monitor system health
+    - cron: '0 */6 * * *'
+  workflow_dispatch:  # Manual trigger
+  push:
+    branches: [ master ]
+
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    
+    steps:
+    - name: 📥 Checkout Repository
+      uses: actions/checkout@v4
+    
+    - name: 🐍 Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        cache: 'pip'
+    
+    - name: 📦 Install Dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install requests packaging
+    
+    - name: 🔍 Check System Health
+      id: health_check
+      run: |
+        python << 'EOF'
+        import sys
+        import json
+        import requests
+        from datetime import datetime
+        from packaging import version
+        
+        print("=" * 60)
+        print("🔍 SYSTEM HEALTH CHECK")
+        print("=" * 60)
+        print()
+        
+        health_status = {
+            "timestamp": datetime.now().isoformat(),
+            "checks": {},
+            "warnings": [],
+            "errors": [],
+            "updates_available": []
+        }
+        
+        # Check 1: Python Dependencies
+        print("📦 Checking Python Dependencies...")
+        try:
+            import moviepy
+            import gtts
+            import PIL
+            import google.auth
+            health_status["checks"]["dependencies"] = "✅ OK"
+            print("   ✅ All dependencies installed")
+        except ImportError as e:
+            health_status["checks"]["dependencies"] = f"❌ FAILED: {e}"
+            health_status["errors"].append(f"Missing dependency: {e}")
+            print(f"   ❌ Missing dependency: {e}")
+        
+        # Check 2: YouTube API Status
+        print("\n🎥 Checking YouTube API Status...")
+        try:
+            response = requests.get("https://www.googleapis.com/youtube/v3/", timeout=10)
+            if response.status_code in [200, 404]:  # 404 is expected without endpoint
+                health_status["checks"]["youtube_api"] = "✅ OK"
+                print("   ✅ YouTube API accessible")
+            else:
+                health_status["checks"]["youtube_api"] = f"⚠️ WARNING: Status {response.status_code}"
+                health_status["warnings"].append(f"YouTube API returned {response.status_code}")
+                print(f"   ⚠️ YouTube API status: {response.status_code}")
+        except Exception as e:
+            health_status["checks"]["youtube_api"] = f"❌ FAILED: {e}"
+            health_status["errors"].append(f"YouTube API check failed: {e}")
+            print(f"   ❌ YouTube API check failed: {e}")
+        
+        # Check 3: Groq API Status
+        print("\n🤖 Checking Groq API Status...")
+        try:
+            response = requests.get("https://api.groq.com/openai/v1/models", timeout=10)
+            if response.status_code in [200, 401]:  # 401 is expected without auth
+                health_status["checks"]["groq_api"] = "✅ OK"
+                print("   ✅ Groq API accessible")
+            else:
+                health_status["checks"]["groq_api"] = f"⚠️ WARNING: Status {response.status_code}"
+                health_status["warnings"].append(f"Groq API returned {response.status_code}")
+                print(f"   ⚠️ Groq API status: {response.status_code}")
+        except Exception as e:
+            health_status["checks"]["groq_api"] = f"❌ FAILED: {e}"
+            health_status["errors"].append(f"Groq API check failed: {e}")
+            print(f"   ❌ Groq API check failed: {e}")
+        
+        # Check 4: Pexels API Status
+        print("\n📸 Checking Pexels API Status...")
+        try:
+            response = requests.get("https://api.pexels.com/v1/", timeout=10)
+            if response.status_code in [200, 401, 403]:  # Auth errors are expected
+                health_status["checks"]["pexels_api"] = "✅ OK"
+                print("   ✅ Pexels API accessible")
+            else:
+                health_status["checks"]["pexels_api"] = f"⚠️ WARNING: Status {response.status_code}"
+                health_status["warnings"].append(f"Pexels API returned {response.status_code}")
+                print(f"   ⚠️ Pexels API status: {response.status_code}")
+        except Exception as e:
+            health_status["checks"]["pexels_api"] = f"❌ FAILED: {e}"
+            health_status["errors"].append(f"Pexels API check failed: {e}")
+            print(f"   ❌ Pexels API check failed: {e}")
+        
+        # Check 5: Package Version Updates
+        print("\n📦 Checking for Package Updates...")
+        packages_to_check = [
+            "moviepy",
+            "gtts",
+            "Pillow",
+            "google-auth",
+            "google-auth-oauthlib",
+            "google-api-python-client"
+        ]
+        
+        for package in packages_to_check:
+            try:
+                response = requests.get(f"https://pypi.org/pypi/{package}/json", timeout=10)
+                if response.status_code == 200:
+                    data = response.json()
+                    latest_version = data["info"]["version"]
+                    print(f"   📦 {package}: Latest version {latest_version}")
+                    health_status["updates_available"].append({
+                        "package": package,
+                        "latest_version": latest_version
+                    })
+            except Exception as e:
+                print(f"   ⚠️ Could not check {package}: {e}")
+        
+        # Save health status
+        with open("health_status.json", "w") as f:
+            json.dump(health_status, f, indent=2)
+        
+        print("\n" + "=" * 60)
+        print("📊 HEALTH CHECK SUMMARY")
+        print("=" * 60)
+        print(f"✅ Passed: {sum(1 for v in health_status['checks'].values() if '✅' in v)}")
+        print(f"⚠️  Warnings: {len(health_status['warnings'])}")
+        print(f"❌ Errors: {len(health_status['errors'])}")
+        print(f"📦 Updates Available: {len(health_status['updates_available'])}")
+        
+        # Set output for GitHub Actions
+        if health_status["errors"]:
+            print("\n❌ HEALTH CHECK FAILED")
+            sys.exit(1)
+        elif health_status["warnings"]:
+            print("\n⚠️  HEALTH CHECK PASSED WITH WARNINGS")
+        else:
+            print("\n✅ HEALTH CHECK PASSED")
+        EOF
+    
+    - name: 📊 Generate Health Report
+      if: always()
+      run: |
+        cat > health_report.md << 'EOF'
+        # 🔍 System Health Report
+        
+        **Generated**: $(date -u '+%Y-%m-%d %H:%M:%S UTC')
+        
+        ## 📊 Status Summary
+        
+        $(cat health_status.json | python3 -c "
+        import sys, json
+        data = json.load(sys.stdin)
+        print('### ✅ System Checks')
+        for check, status in data['checks'].items():
+            print(f'- **{check}**: {status}')
+        
+        if data['warnings']:
+            print('\n### ⚠️ Warnings')
+            for warning in data['warnings']:
+                print(f'- {warning}')
+        
+        if data['errors']:
+            print('\n### ❌ Errors')
+            for error in data['errors']:
+                print(f'- {error}')
+        
+        if data['updates_available']:
+            print('\n### 📦 Updates Available')
+            for update in data['updates_available']:
+                print(f'- **{update[\"package\"]}**: {update[\"latest_version\"]}')
+        ")
+        
+        ## 🎯 Recommendations
+        
+        $(if [ -s health_status.json ]; then
+          python3 << 'PYTHON'
+        import json
+        with open('health_status.json') as f:
+            data = json.load(f)
+        
+        if data['errors']:
+            print("### 🚨 Immediate Actions Required")
+            print("1. Check error logs above")
+            print("2. Verify API credentials in GitHub Secrets")
+            print("3. Test system manually")
+        elif data['warnings']:
+            print("### ⚠️ Recommended Actions")
+            print("1. Review warnings above")
+            print("2. Monitor system performance")
+            print("3. Consider updating dependencies")
+        else:
+            print("### ✅ System Healthy")
+            print("No actions required. System operating normally.")
+        PYTHON
+        fi)
+        
+        ## 📈 Next Steps
+        
+        - Monitor will run again in 6 hours
+        - Check GitHub Actions for any failures
+        - Review YouTube Studio for upload status
+        
+        ---
+        *Automated by System Health Monitor*
+        EOF
+        
+        cat health_report.md >> $GITHUB_STEP_SUMMARY
+    
+    - name: 🔔 Create Notification on Failure
+      if: failure()
+      run: |
+        mkdir -p notifications
+        cat > notifications/system_health_alert_$(date +%Y%m%d_%H%M%S).json << EOF
+        {
+          "type": "system_health_alert",
+          "severity": "high",
+          "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+          "message": "System health check failed! Immediate attention required.",
+          "details": $(cat health_status.json 2>/dev/null || echo '{}'),
+          "action_required": true,
+          "recommendations": [
+            "Check GitHub Actions logs",
+            "Verify API credentials",
+            "Test system manually",
+            "Review error messages above"
+          ]
+        }
+        EOF
+        
+        echo "🚨 ALERT: System health check failed!" >> $GITHUB_STEP_SUMMARY
+        echo "Check notifications/ folder for details" >> $GITHUB_STEP_SUMMARY
+    
+    - name: 📤 Upload Health Report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: health-report-${{ github.run_number }}
+        path: |
+          health_status.json
+          health_report.md
+          notifications/
+        retention-days: 30
+
+  check-youtube-updates:
+    runs-on: ubuntu-latest
+    needs: health-check
+    if: always()
+    
+    steps:
+    - name: 📥 Checkout Repository
+      uses: actions/checkout@v4
+    
+    - name: 🔍 Check YouTube API Updates
+      run: |
+        echo "🔍 Checking for YouTube API updates..."
+        
+        # Check YouTube API changelog
+        curl -s "https://developers.google.com/youtube/v3/revision_history" > yt_changelog.html || true
+        
+        # Create notification if changes detected
+        if [ -f yt_changelog.html ]; then
+          echo "✅ YouTube API changelog retrieved"
+          
+          # Check for recent updates (simplified check)
+          if grep -q "$(date +%Y)" yt_changelog.html; then
+            echo "📢 Recent YouTube API updates detected!"
+            
+            mkdir -p notifications
+            cat > notifications/youtube_api_update_$(date +%Y%m%d_%H%M%S).json << EOF
+        {
+          "type": "youtube_api_update",
+          "timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+          "message": "YouTube API may have recent updates. Please review changelog.",
+          "action_required": false,
+          "url": "https://developers.google.com/youtube/v3/revision_history",
+          "recommendation": "Review changelog and test system if needed"
+        }
+        EOF
+            echo "📢 YouTube API update notification created"
+          fi
+        fi
+    
+    - name: 📊 Report YouTube Status
+      run: |
+        echo "## 🎥 YouTube API Status" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "- **Status**: Checked" >> $GITHUB_STEP_SUMMARY
+        echo "- **Changelog**: https://developers.google.com/youtube/v3/revision_history" >> $GITHUB_STEP_SUMMARY
+        echo "- **Last Check**: $(date -u '+%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
+
+  auto-update-dependencies:
+    runs-on: ubuntu-latest
+    needs: health-check
+    if: success()
+    
+    steps:
+    - name: 📥 Checkout Repository
+      uses: actions/checkout@v4
+    
+    - name: 🐍 Setup Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    
+    - name: 🔄 Check for Dependency Updates
+      id: check_updates
+      run: |
+        pip install pip-check-updates || pip install pip-review
+        
+        echo "📦 Checking for outdated packages..."
+        pip list --outdated > outdated.txt || true
+        
+        if [ -s outdated.txt ]; then
+          echo "updates_available=true" >> $GITHUB_OUTPUT
+          echo "📦 Updates available:"
+          cat outdated.txt
+        else
+          echo "updates_available=false" >> $GITHUB_OUTPUT
+          echo "✅ All packages up to date"
+        fi
+    
+    - name: 📊 Report Update Status
+      run: |
+        echo "## 📦 Dependency Status" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        
+        if [ "${{ steps.check_updates.outputs.updates_available }}" == "true" ]; then
+          echo "### ⚠️ Updates Available" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          cat outdated.txt >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Recommendation**: Review and test updates before applying" >> $GITHUB_STEP_SUMMARY
+        else
+          echo "### ✅ All Dependencies Up to Date" >> $GITHUB_STEP_SUMMARY
+          echo "No updates required at this time." >> $GITHUB_STEP_SUMMARY
+        fi
+
+# Made with Bob

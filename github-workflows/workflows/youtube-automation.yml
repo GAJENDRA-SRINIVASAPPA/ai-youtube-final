@@ -1,0 +1,252 @@
+name: 🎬 Professional YouTube Content (Quality Over Quantity)
+
+on:
+  workflow_dispatch:  # Allow manual trigger
+    inputs:
+      force_upload:
+        description: 'Force immediate upload (bypass scheduler)'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+  schedule:
+    # Run 3 times daily - Professional posting schedule
+    # 9 AM, 3 PM, 9 PM IST (3:30, 9:30, 15:30 UTC)
+    - cron: '30 3,9,15 * * *'
+    inputs:
+      force_upload:
+        description: 'Force immediate upload (bypass scheduler)'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+jobs:
+  generate-and-upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          
+          # Install fonts for thumbnails
+          sudo apt-get install -y fonts-liberation fonts-dejavu-core
+      
+      - name: Install Python dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+      
+      - name: Create config file
+        run: |
+          cat > config.json << 'EOF'
+          {
+            "youtube": {
+              "channel_id": "${{ secrets.YOUTUBE_CHANNEL_ID }}",
+              "oauth_credentials_file": "client_secrets.json"
+            },
+            "ai_provider": {
+              "groq_api_key": "${{ secrets.GROQ_API_KEY }}",
+              "openai_api_key": "${{ secrets.OPENAI_API_KEY }}",
+              "model": "llama-3.3-70b-versatile"
+            },
+            "groq": {
+              "api_key": "${{ secrets.GROQ_API_KEY }}",
+              "model": "llama-3.3-70b-versatile"
+            },
+            "news_api": {
+              "api_key": "${{ secrets.NEWS_API_KEY }}"
+            },
+            "pexels": {
+              "api_key": "${{ secrets.PEXELS_API_KEY }}"
+            },
+            "elevenlabs": {
+              "api_key": "${{ secrets.ELEVENLABS_API_KEY }}",
+              "voice_id": "21m00Tcm4TlvDq8ikWAM"
+            },
+            "content_categories": [
+              {
+                "name": "technology_premium",
+                "enabled": true,
+                "keywords": ["AI breakthrough", "tech innovation", "future technology", "startup success", "crypto revolution"],
+                "style": "premium tech analysis with depth",
+                "duration_range": [45, 90],
+                "music_style": "professional electronic",
+                "quality": "premium",
+                "cpm_tier": "high"
+              },
+              {
+                "name": "business_finance",
+                "enabled": true,
+                "keywords": ["business strategy", "finance tips", "investing", "wealth building", "entrepreneurship"],
+                "style": "professional business insights",
+                "duration_range": [60, 120],
+                "music_style": "corporate professional",
+                "quality": "premium",
+                "cpm_tier": "high"
+              },
+              {
+                "name": "viral_trending",
+                "enabled": true,
+                "keywords": ["viral moment", "trending now", "internet sensation", "breaking viral", "must see"],
+                "style": "engaging viral content",
+                "duration_range": [30, 60],
+                "music_style": "energetic upbeat",
+                "quality": "premium",
+                "cpm_tier": "medium"
+              }
+            ],
+            "video_settings": {
+              "duration_seconds": 60,
+              "min_duration": 30,
+              "max_duration": 120,
+              "variable_length": true,
+              "premium_mode": true,
+              "enhanced_visuals": true,
+              "professional_quality": true,
+              "resolution": "1080p",
+              "fps": 30,
+              "format": "vertical",
+              "aspect_ratio": "9:16",
+              "add_background_music": true,
+              "music_volume": 0.12,
+              "use_premium_footage": true,
+              "multi_source_footage": true
+            },
+            "voice_settings": {
+              "provider": "gtts",
+              "language": "en",
+              "speed": 1.1,
+              "pitch": 1.0
+            },
+            "subtitle_settings": {
+              "enabled": true,
+              "font_size": 60,
+              "font_color": "white",
+              "background": true,
+              "position": "center"
+            },
+            "upload_settings": {
+              "privacy_status": "public",
+              "category_id": "25",
+              "made_for_kids": false,
+              "default_tags": [
+                "trending",
+                "viral",
+                "professional",
+                "quality content",
+                "premium"
+              ]
+            },
+            "scheduling": {
+              "videos_per_day": 1,
+              "videos_per_run": 1,
+              "post_times_ist": ["09:00", "15:00", "21:00"],
+              "days_between_runs": 1,
+              "quality_over_quantity": true
+            },
+            "storage": {
+              "temp_directory": "./temp",
+              "output_directory": "./output",
+              "assets_directory": "./assets",
+              "auto_cleanup": true
+            },
+            "viral_optimization": {
+              "use_hooks": true,
+              "use_ai_titles": true,
+              "use_ai_thumbnails": true,
+              "max_title_length": 60,
+              "thumbnail_style": "professional_premium",
+              "thumbnail_ab_testing": true,
+              "optimize_watch_time": true,
+              "focus_high_cpm": true,
+              "advanced_ai_scripts": true
+            },
+            "quality_enhancements": {
+              "premium_stock_sources": ["pexels", "pixabay"],
+              "professional_music_library": true,
+              "advanced_ai_prompts": true,
+              "multi_scene_composition": true,
+              "professional_transitions": true,
+              "color_grading": true,
+              "audio_mastering": true
+            }
+          }
+          EOF
+      
+      - name: Create OAuth credentials file
+        run: |
+          echo '${{ secrets.YOUTUBE_OAUTH_CREDENTIALS }}' > client_secrets.json
+      
+      - name: Restore YouTube token
+        run: |
+          echo '${{ secrets.YOUTUBE_TOKEN_PICKLE }}' | base64 -d > token.pickle
+      
+      - name: Restore cached data
+        uses: actions/cache@v4
+        with:
+          path: |
+            schedule.json
+            token.pickle
+            logs/
+          key: youtube-automation-${{ github.run_id }}
+          restore-keys: |
+            youtube-automation-
+      
+      - name: Run automation
+        run: |
+          python main.py
+        env:
+          PYTHONUNBUFFERED: 1
+          FORCE_UPLOAD: ${{ github.event.inputs.force_upload || 'false' }}
+      
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: automation-logs-${{ github.run_number }}
+          path: logs/
+          retention-days: 30
+      
+      - name: Upload output videos (if any)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: output-videos-${{ github.run_number }}
+          path: output/
+          retention-days: 7
+      
+      - name: Save state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            schedule.json
+            token.pickle
+            logs/
+          key: youtube-automation-${{ github.run_id }}
+      
+      - name: Cleanup temp files
+        if: always()
+        run: |
+          rm -rf temp/
+          rm -f config.json
+          rm -f client_secrets.json
+
+# Made with Bob - Professional Quality System

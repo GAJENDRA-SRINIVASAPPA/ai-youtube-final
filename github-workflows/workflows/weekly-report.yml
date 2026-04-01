@@ -1,0 +1,110 @@
+name: Weekly Performance Report
+
+on:
+  schedule:
+    # Run every Sunday at 10:00 AM IST (4:30 AM UTC)
+    - cron: '30 4 * * 0'
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  generate-report:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install loguru google-api-python-client google-auth-oauthlib google-auth-httplib2
+      
+      - name: Create config file
+        run: |
+          cat > config.json << 'EOF'
+          {
+            "youtube": {
+              "channel_id": "${{ secrets.YOUTUBE_CHANNEL_ID }}",
+              "oauth_credentials_file": "client_secrets.json"
+            },
+            "ai_provider": {
+              "groq_api_key": "${{ secrets.GROQ_API_KEY }}",
+              "model": "llama-3.3-70b-versatile"
+            },
+            "email": {
+              "recipient": "g9741036727@gmail.com",
+              "smtp_server": "smtp.gmail.com",
+              "smtp_port": 587
+            }
+          }
+          EOF
+      
+      - name: Create OAuth credentials file
+        run: |
+          echo '${{ secrets.YOUTUBE_OAUTH_CREDENTIALS }}' > client_secrets.json
+      
+      - name: Restore YouTube token
+        if: ${{ secrets.YOUTUBE_TOKEN_PICKLE != '' }}
+        run: |
+          echo '${{ secrets.YOUTUBE_TOKEN_PICKLE }}' | base64 -d > token.pickle
+      
+      - name: Restore analytics data
+        uses: actions/cache@v4
+        with:
+          path: |
+            analytics_data.json
+            weekly_report_*.txt
+          key: analytics-${{ github.run_id }}
+          restore-keys: |
+            analytics-
+      
+      - name: Generate weekly report
+        run: |
+          python3 << 'PYTHON_SCRIPT'
+          import sys
+          sys.path.insert(0, '.')
+          from src.analytics_agent import AnalyticsAgent
+          import json
+          
+          # Load config
+          with open('config.json', 'r') as f:
+              config = json.load(f)
+          
+          # Create analytics agent
+          agent = AnalyticsAgent(config)
+          
+          # Run weekly analysis
+          report = agent.run_weekly_analysis()
+          
+          print("✅ Weekly report generated!")
+          print(report)
+          PYTHON_SCRIPT
+      
+      - name: Upload report as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-report
+          path: weekly_report_*.txt
+          retention-days: 90
+      
+      - name: Save analytics data
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            analytics_data.json
+            weekly_report_*.txt
+          key: analytics-${{ github.run_id }}
+      
+      - name: Send email notification
+        if: always()
+        run: |
+          echo "📧 Weekly report generated and saved"
+          echo "📧 Report will be sent to: g9741036727@gmail.com"
+          echo "📧 Check artifacts for full report"
+
+# Made with Bob
